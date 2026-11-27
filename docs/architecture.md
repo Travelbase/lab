@@ -1,0 +1,56 @@
+# Architecture
+
+```
+browser
+  -> lab.travelbase.eu: global HTTPS load balancer
+       Cloud Armor policy lab-allowlist: allowed IPs pass, everything else 403
+  -> lab-gateway (Cloud Run, ingress from the load balancer only)
+       the apps-gateway image from travelbase-apps, unchanged: Logto sign-in on the
+       Amigo tenant, @travelbase.eu only, routes /a/<id>/* by the registry
+  -> /a/<id>/*  -> Cloud Run service <id> (private, only the gateway may call it)
+  -> everything else -> lab-portal (private): projects, reviews, me, settings
+```
+
+Everything runs in its own GCP project, `travelbase-lab`, apart from production and from
+`travelbase-apps`.
+
+## The gateway
+
+`lab-gateway` runs the same image as `apps-gateway`, pinned by tag in `infra/setup.sh`. The
+lab only sets its environment: `BASE_URL=https://lab.travelbase.eu`, the lab's run.app
+suffix, `PORTAL_SERVICE=lab-portal`, no Thing Tracker tab, no page views yet, and
+`REGISTRY_DIR` on a read-only mount of the bucket `travelbase-lab-registry`. The deploy
+workflow fills that bucket with the manifests of the projects that have a running service and
+then rolls the gateway, which reads the registry at start.
+
+The gateway signs in with Amigo's Logto application, which lists
+`https://lab.travelbase.eu/callback` as a redirect URI.
+
+## The wall
+
+1. A builder's pull request comes from a fork. Its `checks` job gets no secrets and no cloud
+   access; it only gives early feedback.
+2. The portal decides. On **Approve and go live** it checks, with main's code and GitHub's own
+   record of the pull request: the approver is a reviewer, the author linked this GitHub account
+   and is a builder, every file sits in a project the author owns, the manifests are valid, and the
+   `checks` job passed on exactly this commit.
+3. It then sets the `lab/approval` status on that commit and merges it. Main's ruleset requires
+   `checks` and `lab/approval`, so a commit pushed after the approval cannot be merged.
+4. The deploy workflow on main signs in through Workload Identity Federation (no key; the
+   provider accepts only `Travelbase/lab` on `refs/heads/main`) and builds each project before it
+   signs in, so build steps never see a credential.
+
+## Isolation
+
+- One Cloud Run service per project, each in Cloud Run's gVisor sandbox.
+- All projects run as `lab-project@`, a service account with no roles: it can read nothing in
+  the project, call no other service and reach no secret.
+- Only `lab-gateway@` holds `run.invoker`. Projects keep normal outbound internet.
+
+## The portal
+
+`portal/`, a small Node server. Data in Firestore: `people` (roles and GitHub links),
+`settings/access` (allowed IPs) and `audit`. Saving the IP list rewrites the Cloud Armor allow
+rules (priorities 1000-1099; new rules first, old ones removed after) and refuses a list that
+would lock out the admin saving it. GitHub goes through the "Travelbase Lab" GitHub App, whose
+private key and client secret live in Secret Manager.

@@ -1,0 +1,171 @@
+name: deploy
+
+# Runs only on main, after a reviewer approved the pull request in the lab.
+# Signs in to Google Cloud with GitHub's OIDC token (Workload Identity
+# Federation), so there is no key or secret in this repository. The identity
+# provider only accepts this repository's main branch.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  GCP_PROJECT: travelbase-lab
+  REGION: europe-west1
+  WIF_PROVIDER: projects/745697133415/locations/global/workloadIdentityPools/github/providers/lab-main
+  DEPLOYER: lab-deployer@travelbase-lab.iam.gserviceaccount.com
+  PROJECT_SA: lab-project@travelbase-lab.iam.gserviceaccount.com
+  PORTAL_SA: lab-portal@travelbase-lab.iam.gserviceaccount.com
+  IMAGES: europe-west1-docker.pkg.dev/travelbase-lab/images
+  REGISTRY_BUCKET: travelbase-lab-registry
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.plan.outputs.deploy }}
+      remove: ${{ steps.plan.outputs.remove }}
+      portal: ${{ steps.plan.outputs.portal }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          valid='^[a-z][a-z0-9-]{2,29}$'
+          if [ "$EVENT" = "workflow_dispatch" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then
+            changed=$(ls projects); portal=true
+          else
+            changed=$(git diff --name-only "$BEFORE" HEAD | sed -n 's#^projects/\([^/]*\)/.*#\1#p' | sort -u)
+            portal=$(git diff --name-only "$BEFORE" HEAD | grep -q '^portal/' && echo true || echo false)
+          fi
+          deploy=(); remove=()
+          for id in $changed; do
+            [[ "$id" =~ $valid ]] && [[ "$id" != lab-* ]] || continue
+            if [ -f "projects/$id/Dockerfile" ]; then deploy+=("$id"); else remove+=("$id"); fi
+          done
+          echo "deploy=$(jq -cn '$ARGS.positional' --args "${deploy[@]}")" >> "$GITHUB_OUTPUT"
+          echo "remove=$(jq -cn '$ARGS.positional' --args "${remove[@]}")" >> "$GITHUB_OUTPUT"
+          echo "portal=$portal" >> "$GITHUB_OUTPUT"
+
+  project:
+    needs: plan
+    if: needs.plan.outputs.deploy != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        id: ${{ fromJson(needs.plan.outputs.deploy) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Build before signing in: the project's build steps never see a cloud credential.
+      - name: Build
+        run: docker build --pull -t "$IMAGES/${{ matrix.id }}:$GITHUB_SHA" "projects/${{ matrix.id }}"
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOYER }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Push and deploy
+        env:
+          ID: ${{ matrix.id }}
+        run: |
+          gcloud auth configure-docker europe-west1-docker.pkg.dev --quiet
+          docker push "$IMAGES/$ID:$GITHUB_SHA"
+          # Private service: only the lab gateway may call it. No permissions of its own.
+          gcloud run deploy "$ID" --project "$GCP_PROJECT" --region "$REGION" \
+            --image "$IMAGES/$ID:$GITHUB_SHA" \
+            --service-account "$PROJECT_SA" \
+            --no-allow-unauthenticated \
+            --cpu 1 --memory 512Mi --min-instances 0 --max-instances 2 \
+            --set-env-vars "BASE_PATH=/a/$ID" \
+            --labels "app=$ID,lab=project" \
+            --quiet
+
+  remove:
+    needs: plan
+    if: needs.plan.outputs.remove != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        id: ${{ fromJson(needs.plan.outputs.remove) }}
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOYER }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: gcloud run services delete "${{ matrix.id }}" --project "$GCP_PROJECT" --region "$REGION" --quiet || true
+
+  portal:
+    needs: plan
+    if: needs.plan.outputs.portal == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci --no-audit --no-fund && npm test
+        working-directory: portal
+      - name: Build
+        run: docker build --pull -t "$IMAGES/lab-portal:$GITHUB_SHA" portal
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOYER }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Push and deploy
+        run: |
+          gcloud auth configure-docker europe-west1-docker.pkg.dev --quiet
+          docker push "$IMAGES/lab-portal:$GITHUB_SHA"
+          gcloud run deploy lab-portal --project "$GCP_PROJECT" --region "$REGION" \
+            --image "$IMAGES/lab-portal:$GITHUB_SHA" \
+            --service-account "$PORTAL_SA" \
+            --no-allow-unauthenticated \
+            --cpu 1 --memory 512Mi --min-instances 0 --max-instances 2 \
+            --labels "app=lab-portal,lab=infra" \
+            --quiet
+
+  # The gateway routes by the manifests in the registry bucket. Only projects
+  # that have a running service go in, so a failed build never gets a route.
+  registry:
+    needs: [plan, project, remove]
+    if: always() && needs.plan.result == 'success' && (needs.plan.outputs.deploy != '[]' || needs.plan.outputs.remove != '[]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOYER }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Sync manifests and roll the gateway
+        run: |
+          mkdir -p registry
+          running=$(gcloud run services list --project "$GCP_PROJECT" --region "$REGION" --filter="metadata.labels.lab=project" --format="value(metadata.name)")
+          for id in $running; do
+            [ -f "projects/$id/travelbase.app.yaml" ] && cp "projects/$id/travelbase.app.yaml" "registry/$id.yaml"
+          done
+          gcloud storage rsync registry "gs://$REGISTRY_BUCKET" --delete-unmatched-destination-objects --quiet
+          # A new revision makes the gateway read the registry again.
+          gcloud run services update lab-gateway --project "$GCP_PROJECT" --region "$REGION" \
+            --update-env-vars "REGISTRY_REV=$GITHUB_SHA" --quiet

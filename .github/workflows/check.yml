@@ -1,0 +1,56 @@
+name: lab checks
+
+# Runs on every pull request, also from forks. It gets no secrets and no cloud
+# access: it only tells the builder early what the portal will refuse.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - run: npm ci --no-audit --no-fund --prefix portal
+
+      - name: Own folder, valid manifest
+        id: rules
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/check-pr.mjs
+
+      - name: Portal tests
+        run: npm test --prefix portal
+
+      - name: No secrets
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 \
+            git /repo --log-opts="$BASE..$HEAD" --redact --no-banner --exit-code 1
+
+      - name: Projects build
+        env:
+          PROJECTS: ${{ steps.rules.outputs.projects }}
+        run: |
+          for id in $PROJECTS; do
+            echo "::group::$id"
+            docker build --pull -t "lab-check/$id" "projects/$id"
+            echo "::endgroup::"
+          done
