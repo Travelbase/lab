@@ -13,7 +13,7 @@ if (!AUTHOR || !BASE || !HEAD) throw new Error("AUTHOR, BASE and HEAD are requir
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 << 20 });
 const tryGit = (...args) => {
   try {
-    return git(...args);
+    return execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] });
   } catch {
     return null;
   }
