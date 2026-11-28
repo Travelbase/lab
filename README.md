@@ -12,7 +12,7 @@ A private place where colleagues run what they build with Claude, before it is r
 
 You need a GitHub account (a free one is fine) and the **builder** role in the lab. Ask a lab admin for the role.
 
-1. Open https://lab.travelbase.eu/me and click **Link GitHub**.
+1. Open https://lab.travelbase.eu/me (Profile) and click **Link GitHub**.
 2. Fork this repository.
 3. Copy `projects/hello-lab` to `projects/<your-project>`. The name is 3-30 lowercase letters,
    digits and dashes, and must not start with `lab-`.

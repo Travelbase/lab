@@ -26,14 +26,25 @@ form.inline{display:inline}
 .pill.ok{color:var(--ok);border-color:var(--ok)}.pill.bad{color:var(--warn);border-color:var(--warn)}
 .flash{padding:10px 14px;border-radius:8px;margin-bottom:16px;border:1px solid var(--line);background:var(--card)}
 .flash.err{border-color:var(--warn);color:var(--warn)}
+.lead{color:var(--muted);margin:-6px 0 8px;max-width:680px}
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:step var(--start,0)}
+ol.steps li{counter-increment:step;position:relative;padding-left:56px}
+ol.steps li::before{content:counter(step);position:absolute;left:16px;top:15px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-weight:600;font-size:13px;display:flex;align-items:center;justify-content:center}
+ol.steps li .muted{margin-top:2px}
+.prompt{position:relative;margin-top:10px}.prompt pre{margin:0;background:#efeee9;border-radius:8px;padding:12px 14px;font-size:13px;white-space:pre-wrap}
+.prompt .copy{position:absolute;top:8px;right:8px;font-size:13px;padding:3px 10px}
+.card.warn{border-color:var(--warn)}.card.warn b{color:var(--warn)}
+.faq details{padding:0}.faq summary{cursor:pointer;padding:14px 18px;font-weight:600;list-style-position:inside}.faq details p{margin:0 18px 12px;color:var(--muted)}.faq details p:first-of-type{margin-top:-4px}
+ul.rules{padding-left:20px}ul.rules li{margin-bottom:6px}
 a{color:var(--accent)}code{background:#efeee9;padding:1px 5px;border-radius:4px;font-size:13px}
 `;
 
 export function page({ title, active, email, flash, body }) {
   const nav = [
     ["/", "Projects"],
+    ["/start", "Start here"],
     ["/reviews", "Reviews"],
-    ["/me", "Me"],
+    ["/me", "Profile"],
     ["/settings", "Settings"],
   ]
     .map(([href, label]) => `<a href="${href}"${active === href ? ' class="on"' : ""}>${label}</a>`)
