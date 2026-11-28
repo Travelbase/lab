@@ -13,6 +13,7 @@ import { parseCidr, keepsCallerIn } from "./ip.mjs";
 import { ROLES, approvalBlocker, cleanRoles, isAdmin, isReviewer, leavesAnAdmin } from "./roles.mjs";
 import { pullErrors } from "./rules.mjs";
 import { page, esc, pill, button } from "./views.mjs";
+import { startBody } from "./start.mjs";
 
 const PORT = process.env.PORT || 8080;
 const BASE_URL = (process.env.BASE_URL || "https://lab.travelbase.eu").replace(/\/+$/, "");
@@ -65,7 +66,15 @@ app.get(
           .join("")
       : `<div class="card muted">No projects yet.</div>`;
     render(req, res, "Projects", "/", `<h1>Projects</h1>${rows}
-<p class="muted small">New project? Follow the steps in the <a href="${github.repoUrl}#readme">lab repository</a>.</p>`);
+<p class="muted small">Built something you want here? <a href="/start">Start here</a>.</p>`);
+  }),
+);
+
+app.get(
+  "/start",
+  wrap(async (req, res) => {
+    const admins = (await store.listPeople()).filter(isAdmin).map((p) => p.email);
+    render(req, res, "Start here", "/start", startBody(github.repoUrl, admins));
   }),
 );
 
@@ -166,7 +175,7 @@ app.get(
       : github.configured
         ? `<div class="row"><div class="grow muted">Not linked. Builders link the GitHub account they send pull requests from.</div><a href="/me/github"><button class="primary">Link GitHub</button></a></div>`
         : `<div class="muted">The GitHub App is not set up yet.</div>`;
-    render(req, res, "Me", "/me", `<h1>Me</h1><div class="card"><div class="small muted">Roles</div>${roles}</div>
+    render(req, res, "Profile", "/me", `<h1>Profile</h1><div class="card"><div class="small muted">Roles</div>${roles}</div>
 <div class="card"><div class="small muted">GitHub</div>${gh}</div>`);
   }),
 );
