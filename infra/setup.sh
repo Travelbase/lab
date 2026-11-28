@@ -12,7 +12,9 @@ P=travelbase-lab
 PN=745697133415
 R=europe-west1
 APPS=travelbase-apps                       # where the gateway image and Amigo's Logto secret live
-GATEWAY_IMAGE="europe-west1-docker.pkg.dev/$APPS/cloud-run-source-deploy/apps-gateway:${GATEWAY_TAG:-a38a2c1bed24e14bec9db17f5666a8a7bf000111}"
+GATEWAY_TAG="${GATEWAY_TAG:-a38a2c1bed24e14bec9db17f5666a8a7bf000111}"   # an apps-gateway build from travelbase-apps main
+GATEWAY_SRC="europe-west1-docker.pkg.dev/$APPS/cloud-run-source-deploy/apps-gateway:$GATEWAY_TAG"
+GATEWAY_IMAGE="europe-west1-docker.pkg.dev/$P/images/apps-gateway:$GATEWAY_TAG"
 DOMAIN=lab.travelbase.eu
 BUCKET=travelbase-lab-registry
 FIRST_IPS="${FIRST_IPS:-91.183.202.96/32}" # the office
@@ -54,13 +56,12 @@ for s in lab-project lab-portal lab-gateway; do
 done
 g artifacts repositories add-iam-policy-binding images --location "$R" --member "serviceAccount:$(sa lab-deployer)" --role roles/artifactregistry.writer --quiet >/dev/null
 gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member "serviceAccount:$(sa lab-deployer)" --role roles/storage.objectAdmin --quiet >/dev/null
+gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member "serviceAccount:$(sa lab-deployer)" --role roles/storage.legacyBucketReader --quiet >/dev/null  # rsync reads the bucket itself
 for s in lab-gateway lab-portal; do
   gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member "serviceAccount:$(sa $s)" --role roles/storage.objectViewer --quiet >/dev/null
 done
 
-# The gateway is the apps-gateway image, read from travelbase-apps, and signs in with Amigo's Logto app.
-gcloud artifacts repositories add-iam-policy-binding cloud-run-source-deploy --project "$APPS" --location "$R" \
-  --member "serviceAccount:service-$PN@serverless-robot-prod.iam.gserviceaccount.com" --role roles/artifactregistry.reader --quiet >/dev/null
+# The gateway signs in with Amigo's Logto app; its secret stays in travelbase-apps.
 gcloud secrets add-iam-policy-binding portal-logto-app-secret --project "$APPS" \
   --member "serviceAccount:$(sa lab-gateway)" --role roles/secretmanager.secretAccessor --quiet >/dev/null
 
@@ -97,6 +98,8 @@ if ! exists g compute security-policies describe lab-allowlist; then
 fi
 
 echo "== gateway"
+# The same apps-gateway image, copied into the lab's own registry so the lab never reads travelbase-apps' images.
+gcloud container images add-tag "$GATEWAY_SRC" "$GATEWAY_IMAGE" --quiet
 g run deploy lab-gateway --region "$R" --image "$GATEWAY_IMAGE" \
   --service-account "$(sa lab-gateway)" \
   --ingress internal-and-cloud-load-balancing --allow-unauthenticated \

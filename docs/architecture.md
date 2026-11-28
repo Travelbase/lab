@@ -5,7 +5,7 @@ browser
   -> lab.travelbase.eu: global HTTPS load balancer
        Cloud Armor policy lab-allowlist: allowed IPs pass, everything else 403
   -> lab-gateway (Cloud Run, ingress from the load balancer only)
-       the apps-gateway image from travelbase-apps, unchanged: Logto sign-in on the
+       the apps-gateway image, unchanged: Logto sign-in on the
        Amigo tenant, @travelbase.eu only, routes /a/<id>/* by the registry
   -> /a/<id>/*  -> Cloud Run service <id> (private, only the gateway may call it)
   -> everything else -> lab-portal (private): projects, reviews, me, settings
@@ -16,7 +16,7 @@ Everything runs in its own GCP project, `travelbase-lab`, apart from production 
 
 ## The gateway
 
-`lab-gateway` runs the same image as `apps-gateway`, pinned by tag in `infra/setup.sh`. The
+`lab-gateway` runs the same image as `apps-gateway`, pinned by tag in `infra/setup.sh` and copied into the lab's own registry, so the lab never reads travelbase-apps' images. The
 lab only sets its environment: `BASE_URL=https://lab.travelbase.eu`, the lab's run.app
 suffix, `PORTAL_SERVICE=lab-portal`, no Thing Tracker tab, no page views yet, and
 `REGISTRY_DIR` on a read-only mount of the bucket `travelbase-lab-registry`. The deploy
