@@ -128,7 +128,10 @@ app.get(
 <div class="row" style="margin-top:10px">${action}</div></div>`;
       }),
     );
-    render(req, res, "Reviews", "/reviews", `<h1>Reviews</h1>
+    const unlinked = req.person.github
+      ? ""
+      : `<div class="flash err">No GitHub account linked. <a href="/me">Link it on Profile</a>, or the lab can't tell which pull requests are yours.</div>`;
+    render(req, res, "Reviews", "/reviews", `<h1>Reviews</h1>${unlinked}
 <p class="muted small">Read the code before you approve. Approving merges it and puts it live.</p>
 ${cards.join("") || `<div class="card muted">Nothing waiting.</div>`}`);
   }),
