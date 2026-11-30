@@ -1,0 +1,36 @@
+# Same manifest as an app in travelbase-apps/registry, so moving a finished
+# project there is a copy. The lab checks every field below.
+id: esteban-hello
+name: Esteban Hello
+type: internal-tool
+status: github-managed
+description: Esteban's first test of the route into the lab. Shows who is signed in.
+
+owner:
+  business: marketing
+  technical: tech
+  github: estebandedecker   # only this GitHub user can change this folder
+
+components:
+  - internal-dashboard
+
+runtime:
+  primary: cloud-run
+  gcp_project: travelbase-lab
+  cloud_run_service: esteban-hello   # same as id and the folder name
+  region: europe-west1
+
+auth:
+  mode: google-workspace   # the lab's sign-in; the only mode the lab accepts
+
+data:
+  reads: []
+  writes: []
+
+integrations: []
+
+risk:
+  data_sensitivity: low
+  business_criticality: low
+  cost_risk: low
+  user_impact: none, it is a test
