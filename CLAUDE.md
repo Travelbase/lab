@@ -14,4 +14,6 @@ You are helping a colleague put a project in the lab. Follow the README's "Send 
   tell the colleague to ask a lab admin.
 - Push to the colleague's fork and open a pull request against `Travelbase/lab` `main`, in English.
   Then tell the colleague a reviewer has to approve it at https://lab.travelbase.eu/reviews.
-- Keep the project small: one container, no database server inside it.
+- Keep the project small: one container, no database server inside it. Data that must last goes in
+  the project's own Firestore database: `new Firestore({ databaseId: process.env.FIRESTORE_DATABASE })`.
+  Keys arrive as environment variables once a lab admin adds them (README, "A database and keys").

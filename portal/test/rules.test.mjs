@@ -22,6 +22,13 @@ test("a manifest cannot leave the sign-in or take a reserved name", () => {
   assert.ok(manifestErrors(manifest("other"), "hello").some((e) => /id must be/.test(e)));
 });
 
+test("a project name fits its service account and database", () => {
+  assert.deepEqual(manifestErrors(manifest("a".repeat(26)), "a".repeat(26)), []);
+  for (const id of ["a".repeat(27), "hello-", "hello--world", "ab"]) {
+    assert.ok(manifestErrors(manifest(id), id).some((e) => /not a valid project name/.test(e)), id);
+  }
+});
+
 test("a builder adds and changes only their own project", () => {
   const paths = ["projects/hello/server.mjs"];
   assert.deepEqual(pullErrors({ author: "Ann", authorIsAdmin: false, paths, projects: one("hello", { base: null, head: manifest("hello") }) }), []);

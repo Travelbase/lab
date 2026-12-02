@@ -22,7 +22,6 @@ env:
   REGION: europe-west1
   WIF_PROVIDER: projects/745697133415/locations/global/workloadIdentityPools/github/providers/lab-main
   DEPLOYER: lab-deployer@travelbase-lab.iam.gserviceaccount.com
-  PROJECT_SA: lab-project@travelbase-lab.iam.gserviceaccount.com
   PORTAL_SA: lab-portal@travelbase-lab.iam.gserviceaccount.com
   IMAGES: europe-west1-docker.pkg.dev/travelbase-lab/images
   REGISTRY_BUCKET: travelbase-lab-registry
@@ -44,7 +43,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
           EVENT: ${{ github.event_name }}
         run: |
-          valid='^[a-z][a-z0-9-]{2,29}$'
+          valid='^[a-z][a-z0-9-]{1,24}[a-z0-9]$'   # the portal's PROJECT_ID_RE
           if [ "$EVENT" = "workflow_dispatch" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then
             changed=$(ls projects); portal=true
           else
@@ -53,7 +52,7 @@ jobs:
           fi
           deploy=(); remove=()
           for id in $changed; do
-            [[ "$id" =~ $valid ]] && [[ "$id" != lab-* ]] || continue
+            [[ "$id" =~ $valid ]] && [[ "$id" != lab-* ]] && [[ "$id" != *--* ]] || continue
             if [ -f "projects/$id/Dockerfile" ]; then deploy+=("$id"); else remove+=("$id"); fi
           done
           echo "deploy=$(jq -cn '$ARGS.positional' --args "${deploy[@]}")" >> "$GITHUB_OUTPUT"
@@ -80,19 +79,55 @@ jobs:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOYER }}
       - uses: google-github-actions/setup-gcloud@v2
+      - name: Identity and database
+        env:
+          ID: ${{ matrix.id }}
+        run: |
+          # Each project runs as its own service account, prj-<id>, which can
+          # read and write its own Firestore database, prj-<id>, and nothing
+          # else. Both are made on the first deploy and kept after that.
+          name="prj-$ID"
+          sa="$name@$GCP_PROJECT.iam.gserviceaccount.com"
+          gcloud iam service-accounts describe "$sa" --project "$GCP_PROJECT" >/dev/null 2>&1 ||
+            gcloud iam service-accounts create "$name" --project "$GCP_PROJECT" --display-name "Lab project $ID"
+          gcloud firestore databases describe --database "$name" --project "$GCP_PROJECT" >/dev/null 2>&1 ||
+            gcloud firestore databases create --database "$name" --project "$GCP_PROJECT" \
+              --location "$REGION" --type firestore-native --delete-protection
+          # Firestore has no IAM per database, so the grant is on the project,
+          # held to this one database by its condition. The deployer may grant
+          # roles/datastore.user and nothing else (infra/setup.sh).
+          for n in 1 2 3 4 5; do
+            gcloud projects add-iam-policy-binding "$GCP_PROJECT" --member "serviceAccount:$sa" \
+              --role roles/datastore.user \
+              --condition "title=only $name,expression=resource.name == \"projects/$GCP_PROJECT/databases/$name\"" \
+              --quiet >/dev/null && break
+            [ "$n" = 5 ] && exit 1
+            sleep $((n * 5))   # a new service account takes a moment to be known to IAM
+          done
       - name: Push and deploy
         env:
           ID: ${{ matrix.id }}
         run: |
           gcloud auth configure-docker europe-west1-docker.pkg.dev --quiet
           docker push "$IMAGES/$ID:$GITHUB_SHA"
-          # Private service: only the lab gateway may call it. No permissions of its own.
+          # Secrets named prj-<id>--<name> become the environment variable NAME
+          # (dashes to underscores). A lab admin makes them and lets only
+          # prj-<id> read them; the deployer sees their names, never their values.
+          prefix="prj-$ID--"
+          secrets=$(gcloud secrets list --project "$GCP_PROJECT" --filter="name~^projects/[0-9]+/secrets/$prefix" --format="value(name.basename())" |
+            while read -r s; do
+              env=$(echo "${s#"$prefix"}" | tr 'a-z-' 'A-Z_')
+              printf '%s=%s:latest,' "$env" "$s"
+            done)
+          if [ -n "$secrets" ]; then secret_flag=(--set-secrets "${secrets%,}"); else secret_flag=(--clear-secrets); fi
+          # Private service: only the lab gateway may call it.
           gcloud run deploy "$ID" --project "$GCP_PROJECT" --region "$REGION" \
             --image "$IMAGES/$ID:$GITHUB_SHA" \
-            --service-account "$PROJECT_SA" \
+            --service-account "prj-$ID@$GCP_PROJECT.iam.gserviceaccount.com" \
             --no-allow-unauthenticated \
             --cpu 1 --memory 512Mi --min-instances 0 --max-instances 2 \
-            --set-env-vars "BASE_PATH=/a/$ID" \
+            --set-env-vars "BASE_PATH=/a/$ID,GOOGLE_CLOUD_PROJECT=$GCP_PROJECT,FIRESTORE_DATABASE=prj-$ID" \
+            "${secret_flag[@]}" \
             --labels "app=$ID,lab=project" \
             --quiet
 
@@ -109,6 +144,8 @@ jobs:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
           service_account: ${{ env.DEPLOYER }}
       - uses: google-github-actions/setup-gcloud@v2
+      # Only the service goes. The database prj-<id> and its data stay until a
+      # lab admin deletes them by hand (docs/architecture.md).
       - run: gcloud run services delete "${{ matrix.id }}" --project "$GCP_PROJECT" --region "$REGION" --quiet || true
 
   portal:
