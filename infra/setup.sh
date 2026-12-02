@@ -58,9 +58,15 @@ exists g iam roles describe labDatabaseCreator ||
   g iam roles create labDatabaseCreator --title "Lab database creator" \
     --permissions datastore.databases.create,datastore.databases.get,datastore.databases.getMetadata,datastore.operations.get
 bind lab-deployer "projects/$P/roles/labDatabaseCreator"
+# From a file: --condition splits on commas, and this expression has one.
+cond=$(mktemp)
+cat > "$cond" <<'YAML'
+title: only datastore.user
+expression: api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/datastore.user'])
+YAML
 retry g projects add-iam-policy-binding "$P" --member "serviceAccount:$(sa lab-deployer)" --role roles/resourcemanager.projectIamAdmin \
-  --condition "title=only datastore.user,expression=api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/datastore.user'])" \
-  --quiet >/dev/null
+  --condition-from-file "$cond" --quiet >/dev/null
+rm -f "$cond"
 
 exists g iam roles describe labArmorEditor ||
   g iam roles create labArmorEditor --title "Lab Cloud Armor editor" \
