@@ -25,6 +25,13 @@ retry() { local n; for n in 1 2 3 4 5; do "$@" && return 0; sleep $((n * 5)); do
 exists() { "$@" >/dev/null 2>&1; }
 sa() { echo "$1@$P.iam.gserviceaccount.com"; }
 
+# Every API the deployer calls. An admin's own gcloud may bill another project's
+# quota and never notice one is off; the deployer then fails (iam was, 2026-12-03).
+echo "== apis"
+g services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
+  cloudresourcemanager.googleapis.com run.googleapis.com artifactregistry.googleapis.com \
+  firestore.googleapis.com secretmanager.googleapis.com compute.googleapis.com storage.googleapis.com
+
 echo "== service accounts"
 for s in lab-gateway lab-portal lab-deployer; do
   exists g iam service-accounts describe "$(sa $s)" || g iam service-accounts create "$s" --display-name "$s"
