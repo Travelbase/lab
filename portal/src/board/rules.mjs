@@ -5,12 +5,11 @@ import { randomBytes } from "node:crypto";
 export const newId = () => randomBytes(10).toString("hex");
 export const DAY = 86400000;
 
-// The board shows the first four as columns; aborted and double sit behind a filter.
-export const STATUSES = ["idea", "experiment", "beta", "live", "aborted", "double"];
-export const COLUMNS = ["idea", "experiment", "beta", "live"];
-export const STATUS_NAMES = { idea: "Idea", experiment: "Experiment", beta: "Beta", live: "Live", aborted: "Aborted", double: "Double" };
+// The board shows the first three as columns; aborted and double sit behind a filter.
+export const STATUSES = ["experiment", "beta", "live", "aborted", "double"];
+export const COLUMNS = ["experiment", "beta", "live"];
+export const STATUS_NAMES = { experiment: "Experiment", beta: "Beta", live: "Live", aborted: "Aborted", double: "Double" };
 export const STATUS_HINTS = {
-  idea: "Someone thought of it. Nobody builds it yet.",
   experiment: "First versions, one owner and a few helpers.",
   beta: "Everyone can test it and leave feedback.",
   live: "Part of how we work.",
@@ -97,16 +96,15 @@ export const roleOf = (p, email) => {
   if ((p.testers || []).includes(email)) return "tester";
   return null;
 };
-/** Edit it, move it, tick its checklist. An idea nobody builds yet belongs to whoever added it. */
-export const canManage = (p, email, admin) =>
-  Boolean(admin) || ["owner", "builder"].includes(roleOf(p, email)) || (!p.owner && p.createdBy === email);
+/** Edit it, move it, tick its checklist. */
+export const canManage = (p, email, admin) => Boolean(admin) || ["owner", "builder"].includes(roleOf(p, email));
 /** Change the owner, answer join requests, remove people. */
-export const canOwn = (p, email, admin) => Boolean(admin) || roleOf(p, email) === "owner" || (!p.owner && p.createdBy === email);
+export const canOwn = (p, email, admin) => Boolean(admin) || roleOf(p, email) === "owner";
 
 // ---------- status changes ----------
 /**
  * Change the status of `p` in place. Returns the log event { type, details }, or throws with a reason.
- * `opts`: { reason } for aborted, { doubleOf, items } for double, `now`, `by` for "I'll build this".
+ * `opts`: { reason } for aborted, { doubleOf, items } for double, `now`.
  */
 export function changeStatus(p, to, opts = {}) {
   const from = p.status;
@@ -132,20 +130,9 @@ export function changeStatus(p, to, opts = {}) {
     p.doubleOf = target.id;
     p.statusBeforeDouble = from;
     ev = { type: "double", details: { of: target.id, title: target.title } };
-  } else if (to === "idea") {
-    throw new Error("A project can't go back to an idea.");
   } else {
     if (from === "aborted" && to === "live") throw new Error("An aborted project restarts in Experiment or Beta.");
-    if (from === "idea" && to !== "experiment") throw new Error("An idea moves to Experiment first.");
-    if (from === "idea") {
-      if (!p.owner) {
-        if (!isEmail(opts.by)) throw new Error("Someone has to own it first.");
-        p.owner = opts.by;
-        p.builders = (p.builders || []).filter((x) => x !== opts.by);
-        p.testers = (p.testers || []).filter((x) => x !== opts.by);
-      }
-      ev = { type: "building", details: { to } };
-    } else if (from === "aborted") ev = { type: "restarted", details: { to } };
+    if (from === "aborted") ev = { type: "restarted", details: { to } };
     else ev = { type: "status", details: { from, to } };
     if (from === "aborted") p.abortReason = "";
   }
@@ -158,7 +145,7 @@ export function changeStatus(p, to, opts = {}) {
 }
 
 /** Where "Not a double" sends a project back to. */
-export const statusAfterDouble = (p) => (["idea", "experiment", "beta", "live", "aborted"].includes(p.statusBeforeDouble) ? p.statusBeforeDouble : "idea");
+export const statusAfterDouble = (p) => (["experiment", "beta", "live", "aborted"].includes(p.statusBeforeDouble) ? p.statusBeforeDouble : "experiment");
 
 // ---------- KPIs and checklists ----------
 export function kpis(p, feedback, opens, now) {
@@ -236,9 +223,8 @@ const and = (list) => list.join(", ").replace(/, ([^,]*)$/, " and $1");
 export function describe(ev, nameOf) {
   const who = nameOf(ev.by), d = ev.details || {};
   switch (ev.type) {
-    case "created": return `${who} added it as ${STATUS_NAMES[d.status] || "an idea"}`;
+    case "created": return `${who} added it as ${STATUS_NAMES[d.status] || "Experiment"}`;
     case "edited": return `${who} edited the ${and(d.fields || [])}`;
-    case "building": return `${who} started building it`;
     case "status": return `${who} moved it from ${STATUS_NAMES[d.from]} to ${STATUS_NAMES[d.to]}`;
     case "aborted": return `${who} aborted it: '${d.reason}'`;
     case "restarted": return `${who} restarted it in ${STATUS_NAMES[d.to]}`;
