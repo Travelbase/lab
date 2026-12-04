@@ -13,8 +13,24 @@ const PORT = process.env.PORT || 8080;
 const BASE = (process.env.BASE_PATH || "/a/ai-lab").replace(/\/$/, "");
 const PUB = path.join(path.dirname(fileURLToPath(import.meta.url)), "public");
 const IN_LAB = Boolean(process.env.FIRESTORE_DATABASE || process.env.K_SERVICE || process.env.K_REVISION);
-const store = await openStore();
-await X.ensureStarted(store);
+// The server starts listening first; the database is opened (and first lists filled) on the first request.
+// If that fails, the error goes to the log and the next request tries again, so a slow or refused database
+// can never stop the container from starting.
+let realStore = null, opening = null;
+function ready() {
+  if (realStore) return Promise.resolve(realStore);
+  if (!opening) opening = (async () => { const s = await openStore(); await X.ensureStarted(s); realStore = s; return s; })()
+    .catch((e) => { console.error("Database not ready:", e); opening = null; throw e; });
+  return opening;
+}
+const store = {
+  get kind() { return realStore ? realStore.kind : "starting"; },
+  list: async (...a) => (await ready()).list(...a),
+  get: async (...a) => (await ready()).get(...a),
+  set: async (...a) => (await ready()).set(...a),
+  del: async (...a) => (await ready()).del(...a),
+};
+ready().catch(() => {});
 
 class Fail extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 const bad = (m) => new Fail(400, m), nope = (m = "You can't do that here.") => new Fail(403, m), nf = (m = "Not found") => new Fail(404, m);
