@@ -277,6 +277,7 @@ ${ownerField}
     const p = findItem(D, req.params.id);
     ctx.to = `/p/${p.id}`;
     if (!ctx.admin) throw bad("Only lab admins can delete a project. Aborting it is usually better.");
+    if (p.labApp) throw bad("It runs in the lab, so it would come back. Abort it instead.");
     for (const name of ["feedback", "notes", "invitations", "requests", "opens"]) for (const x of D[name].filter((x) => x.itemId === p.id)) await db.del(name, x.id);
     for (const e of (await db.list("events")).filter((e) => e.itemId === p.id)) await db.del("events", e.id);
     await db.del("items", p.id);
@@ -315,7 +316,7 @@ ${ownerField}
       const candidates = D.items.filter((x) => x.id !== p.id && x.status !== "double").sort((a, b) => a.title.localeCompare(b.title));
       if (candidates.length) acts.push(`<details class="inline pop"><summary>It's a double</summary><form method="post" action="/p/${id}/status"><input type="hidden" name="to" value="double"><div class="small muted" style="margin-bottom:6px">Which project does the same?</div><div class="row"><select name="doubleOf" required class="grow"><option value="">Choose…</option>${candidates.map((x) => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join("")}</select><button>Mark</button></div></form></details>`);
     }
-    if (ctx.admin) acts.push(`<span class="grow"></span>${button(`/p/${id}/delete`, "Delete", { kind: "ghost", confirm: "Delete this project, its feedback and notes? This can't be undone." })}`);
+    if (ctx.admin && !p.labApp) acts.push(`<span class="grow"></span>${button(`/p/${id}/delete`, "Delete", { kind: "ghost", confirm: "Delete this project, its feedback and notes? This can't be undone." })}`);
 
     // numbers and checklist
     const lines = R.checklistFor(p, k);
