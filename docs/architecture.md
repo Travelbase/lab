@@ -70,7 +70,9 @@ The gateway signs in with Amigo's Logto application, which lists
 ## The portal
 
 `portal/`, a small Node server. Data in Firestore: `people` (roles and GitHub links),
-`settings/access` (allowed IPs) and `audit`. Saving the IP list rewrites the Cloud Armor allow
+`settings/access` (allowed IPs), `audit`, and the board's `board_*` collections (see
+`portal/src/board/store.mjs`). The board is the portal's home page: every project and idea,
+from idea to live, with its team, feedback and notes. Lab admins are its admins. Saving the IP list rewrites the Cloud Armor allow
 rules (priorities 1000-1099; new rules first, old ones removed after) and refuses a list that
 would lock out the admin saving it. GitHub goes through the "Travelbase Lab" GitHub App, whose
 private key and client secret live in Secret Manager.

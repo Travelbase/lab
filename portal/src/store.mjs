@@ -3,9 +3,10 @@
 //   people/<email>      { email, roles[], github, githubId, updatedAt }
 //   settings/access     { ips: [{ cidr, label }] , updatedAt, updatedBy }
 //   audit/<auto>        { at, by, action, detail }
+//   board_*             the board: see board/store.mjs
 import { Firestore, FieldValue } from "@google-cloud/firestore";
 
-const db = new Firestore({ ignoreUndefinedProperties: true });
+export const db = new Firestore({ ignoreUndefinedProperties: true });
 const people = db.collection("people");
 const access = db.collection("settings").doc("access");
 const audit = db.collection("audit");

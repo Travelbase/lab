@@ -14,6 +14,7 @@ import { ROLES, approvalBlocker, cleanRoles, isAdmin, isReviewer, leavesAnAdmin 
 import { pullErrors } from "./rules.mjs";
 import { page, esc, pill, button } from "./views.mjs";
 import { startBody } from "./start.mjs";
+import { boardRoutes } from "./board/routes.mjs";
 
 const PORT = process.env.PORT || 8080;
 const BASE_URL = (process.env.BASE_URL || "https://lab.travelbase.eu").replace(/\/+$/, "");
@@ -22,6 +23,8 @@ const STATE_COOKIE = "lab_gh_state";
 
 const app = express();
 app.disable("x-powered-by");
+// Feedback and notes carry screenshots the browser already shrank (4 x 200 KB at most).
+app.use(["/p/:id/feedback", "/p/:id/notes"], express.urlencoded({ extended: false, limit: "1mb" }));
 app.use(express.urlencoded({ extended: false, limit: "20kb" }));
 
 const log = (severity, event, extra = {}) => console.log(JSON.stringify({ severity, app: "lab-portal", event, ...extra }));
@@ -50,25 +53,8 @@ const flashOf = (req) => ({ msg: req.query.msg, err: req.query.err });
 const render = (req, res, title, active, body) => res.send(page({ title, active, email: req.email, flash: flashOf(req), body }));
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
-// ── Projects ──────────────────────────────────────────────────────────────────
-app.get(
-  "/",
-  wrap(async (req, res) => {
-    const [projects, people] = await Promise.all([liveProjects(), store.listPeople()]);
-    const byGithub = new Map(people.filter((p) => p.github).map((p) => [p.github.toLowerCase(), p.email]));
-    const rows = projects.length
-      ? projects
-          .map(
-            (p) => `<div class="card row"><div class="grow"><a href="/a/${esc(p.id)}/"><b>${esc(p.name)}</b></a>
-<div class="muted small">${esc(p.description)}</div></div>
-<div class="small muted">${esc(byGithub.get(p.github.toLowerCase()) ?? p.github)}</div></div>`,
-          )
-          .join("")
-      : `<div class="card muted">No projects yet.</div>`;
-    render(req, res, "Projects", "/", `<h1>Projects</h1>${rows}
-<p class="muted small">Built something you want here? <a href="/start">Start here</a>.</p>`);
-  }),
-);
+// ── The board: projects and ideas, from idea to live ──────────────────────────
+app.use(boardRoutes({ back, wrap, liveProjects }));
 
 app.get(
   "/start",
@@ -259,6 +245,7 @@ ${drift ? `<div class="flash err">Cloud Armor lets in ${esc(enforced.join(", ") 
 <table><tr><th>Person</th><th>GitHub</th><th>Roles</th><th></th></tr>${peopleRows}</table>
 <form method="post" action="/settings/people" class="row" style="margin-top:10px">
 <input type="email" name="email" placeholder="name@travelbase.eu" required>${roleBoxes(null)}<button class="primary">Add</button></form>
+<h2>Board</h2><p class="small"><a href="/settings/board">Divisions, areas, business units and AI tools</a></p>
 <h2>Recent changes</h2><table>${auditRows}</table>`);
   }),
 );
