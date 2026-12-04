@@ -401,7 +401,7 @@ async function api(req, ctx, route, body) {
   if (route.startsWith("/settings") || route.startsWith("/lists") || route.startsWith("/admins")) {
     if (!admin) throw nope("Only AI Lab admins can see this page.");
     const usedBy = (l) => D.projects.filter((p) => l.kind === "division" ? p.division === l.id : l.kind === "area" ? p.area === l.id : l.kind === "unit" ? (p.businessUnits || []).includes(l.id) : (p.aiTools || []).includes(l.id)).length;
-    if (method === "GET" && route === "/settings") return { lists: D.lists.map((l) => ({ ...l, used: usedBy(l) })), admins: D.admins.map((a) => ({ email: a.id, name: X.nameFromEmail(a.id), addedBy: a.addedBy, addedAt: a.addedAt })),
+    if (method === "GET" && route === "/settings") return { lists: D.lists.map((l) => ({ ...l, used: usedBy(l) })), admins: D.admins.map((a) => ({ email: a.id, name: X.nameFromEmail(a.id), addedBy: a.addedBy, addedAt: a.addedAt, locked: X.isAlwaysAdmin(a.id) })),
       people: (() => { const m = new Map(); const get = (e) => { e = X.norm(e); if (!e || !e.includes("@")) return null; if (!m.has(e)) m.set(e, { email: e, name: X.nameFromEmail(e), owner: 0, builder: 0, tester: 0, pending: 0 }); return m.get(e); };
         for (const p of D.projects) { if (p.stage === "archived") continue; get(p.owner) && get(p.owner).owner++; for (const b of p.builders || []) get(b) && get(b).builder++; for (const t of p.testers || []) get(t) && get(t).tester++; }
         for (const a of D.admins) get(a.id);
@@ -431,6 +431,7 @@ async function api(req, ctx, route, body) {
       if (!D.admins.some((a) => a.id === e)) await store.set("admins", e, { addedBy: me, addedAt: ctx.now }); return { ok: true };
     }
     if (method === "DELETE" && (m = route.match(/^\/admins\/([^/]+)$/))) {
+      if (X.isAlwaysAdmin(decodeURIComponent(m[1]))) throw bad("That person is always an admin and can't be removed here.");
       if (D.admins.length <= 1) throw bad("You can't remove the last admin."); await store.del("admins", decodeURIComponent(m[1])); return { ok: true };
     }
   }

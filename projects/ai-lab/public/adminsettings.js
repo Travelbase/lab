@@ -43,13 +43,13 @@ function admins() {
   const add = () => act(async () => { await api("/admins", "POST", { email: inp.value }); inp.value = ""; }, "Admin added");
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") add(); });
   return h("div", { class: "tabbody" }, h("h2", { text: "Admins" }),
-    h("p", { class: "muted small", text: "Admins can change these lists and edit any project. The last admin can't be removed." }),
+    h("p", { class: "muted small", text: "Admins can change these lists and edit any project. Esteban and Simon are always admins. The last admin can't be removed." }),
     h("table", { class: "ntable atable" },
       h("thead", {}, h("tr", {}, ["Email", "Added by", "Date", ""].map((t) => h("th", { text: t })))),
       h("tbody", {}, data.admins.map((a) => h("tr", {},
         h("td", {}, h("div", { text: a.name }), h("div", { class: "muted small", text: a.email })),
         h("td", { class: "muted", text: a.addedBy || "" }), h("td", { class: "muted", text: a.addedAt ? fmtDate(a.addedAt, Date.now()) : "" }),
-        h("td", { class: "ncell" }, h("button", { class: "btn sm ghost", type: "button", disabled: data.admins.length <= 1, onclick: () => { if (confirm(`Remove ${a.email} as admin?`)) act(() => api(`/admins/${encodeURIComponent(a.email)}`, "DELETE"), "Admin removed"); } }, "Remove")))),
+        h("td", { class: "ncell" }, h("button", { class: "btn sm ghost", type: "button", disabled: a.locked || data.admins.length <= 1, title: a.locked ? "Always an admin" : "", onclick: () => { if (confirm(`Remove ${a.email} as admin?`)) act(() => api(`/admins/${encodeURIComponent(a.email)}`, "DELETE"), "Admin removed"); } }, "Remove")))),
         h("tr", { class: "addrow" }, h("td", { colspan: 4 }, h("div", { class: "addline" }, inp, h("button", { class: "btn sm", type: "button", onclick: add }, "+ Add admin")))))));
 }
 

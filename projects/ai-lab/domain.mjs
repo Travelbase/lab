@@ -65,6 +65,9 @@ export const START_LISTS = {
 };
 // Who is admin on a brand-new database. Set AI_LAB_FIRST_ADMINS (comma-separated @travelbase.eu addresses) in the lab; no names are kept in the code.
 export const FIRST_ADMINS = (process.env.AI_LAB_FIRST_ADMINS || "").split(",").map(norm).filter(isEmail);
+// Always admins, on every start (also on the live database). They can't be removed in Settings; anyone else added there stays untouched.
+export const ALWAYS_ADMINS = ["esteban.dedecker@travelbase.eu", "simon.vandeweghe@travelbase.eu"];
+export const isAlwaysAdmin = (e) => ALWAYS_ADMINS.includes(norm(e));
 
 export async function ensureStarted(store) {
   if ((await store.list("lists")).length === 0) {
@@ -78,9 +81,12 @@ export async function ensureStarted(store) {
     for (const [i, u] of START_LISTS.units.entries()) await store.set("lists", "bu-" + slug(u), { kind: "unit", name: u, order: i + 1, active: true });
     for (const [i, t] of START_LISTS.tools.entries()) await store.set("lists", "tool-" + slug(t), { kind: "tool", name: t, order: i + 1, active: true });
   }
-  if ((await store.list("admins")).length === 0) {
+  const have = await store.list("admins");
+  if (have.length === 0) {
     for (const e of FIRST_ADMINS) await store.set("admins", e, { addedBy: "system", addedAt: Date.now() });
   }
+  const now = new Set((await store.list("admins")).map((a) => a.id));
+  for (const e of ALWAYS_ADMINS) if (!now.has(e)) await store.set("admins", e, { addedBy: "system", addedAt: Date.now() });
 }
 
 // ---------- loading everything (small data: dozens of projects) ----------
