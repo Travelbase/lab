@@ -6,6 +6,7 @@ A private place where colleagues run what they build with Claude, before it is r
 - Only the IPs on the lab's allow list reach it. Everyone else gets a 403, not even a sign-in page.
 - You sign in with your Travelbase account, the same one as Amigo.
 - Every project runs in its own container and cannot see or reach another project.
+- The home page is the board: every project and idea, from idea to live. Anyone signed in can add an idea or give feedback.
 - This repository is public and holds no keys or secrets. Nothing goes live until a reviewer approves it in the lab.
 
 ## Send in a project

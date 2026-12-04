@@ -50,7 +50,7 @@ Then switch on two-factor sign-in (Settings, then Password and authentication), 
 <li class="card"><b>Wait for a reviewer</b>
 <div class="muted">The lab runs its checks by itself. Then a reviewer reads your code on <a href="/reviews">Reviews</a> and puts it live. You can't approve your own work.</div></li>
 <li class="card"><b>Open it</b>
-<div class="muted">A few minutes later it's on <code>lab.travelbase.eu/a/&lt;lab name&gt;/</code> and on <a href="/">Projects</a>.
+<div class="muted">A few minutes later it's on <code>lab.travelbase.eu/a/&lt;lab name&gt;/</code> and on the <a href="/">Board</a>.
 Want to change something later? Same route: ask Claude, check, pull request, review.</div></li>
 </ol>
 
