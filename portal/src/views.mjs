@@ -5,7 +5,7 @@ export const esc = (s) =>
 const CSS = `
 :root{--bg:#f2f4f3;--card:#fff;--ink:#0a0a0a;--muted:#6b7280;--soft:#f4f4f5;--line:#e5e7e6;--accent:#1b9388;--accent-ink:#0f5f58;--accent-bg:#e3efee;
 --warn:#c2410c;--warn-bg:#fff4ed;--ok:#15803d;--ai:#7c3aed;--ai-bg:#f3ebff;
---s-idea:#7c3aed;--s-experiment:#d97706;--s-beta:#2563eb;--s-live:#16a34a;--s-aborted:#9ca3af;--s-double:#9ca3af;
+--s-experiment:#d97706;--s-beta:#2563eb;--s-live:#16a34a;--s-aborted:#9ca3af;--s-double:#9ca3af;
 --shadow:0 1px 2px rgba(16,24,20,.06),0 2px 8px rgba(16,24,20,.05)}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
@@ -13,7 +13,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 h1,h2,h3{letter-spacing:-.01em}
 header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
-.bar{max-width:1000px;margin:0 auto;padding:0 20px;height:56px;display:flex;gap:20px;align-items:center}
+.bar{max-width:1320px;margin:0 auto;padding:0 20px;height:56px;display:flex;gap:20px;align-items:center}
 .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;color:var(--ink);text-decoration:none;white-space:nowrap}
 .brand .mark{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#1b9388,#0f5f58);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:800;letter-spacing:.02em}
 .brand span{color:var(--accent)}
@@ -21,8 +21,7 @@ nav{display:flex;gap:2px}nav a{color:var(--muted);text-decoration:none;padding:6
 nav a:hover{color:var(--ink);background:var(--soft)}nav a.on{background:var(--accent-bg);color:var(--accent-ink)}
 .who{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}.who a{color:var(--muted)}
 @media(max-width:760px){.bar{gap:10px}nav{overflow-x:auto;min-width:0}nav a{white-space:nowrap;padding:6px 9px}.who span,.who a{display:none}.brand{font-size:0}.brand .mark{font-size:12px}}
-main{max-width:1000px;margin:0 auto;padding:28px 20px 80px}
-main.wide,body.wide .bar{max-width:1320px}
+main{max-width:1320px;margin:0 auto;padding:28px 20px 80px}
 h1{font-size:24px;font-weight:700;margin:0 0 16px}h2{font-size:16px;font-weight:600;margin:28px 0 10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:14px}
 .card>b:first-child,.card-title{display:block;font-size:15px;font-weight:600;margin-bottom:10px}
@@ -46,7 +45,7 @@ form.inline{display:inline}
 .pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:600;background:var(--soft);color:var(--muted);white-space:nowrap;vertical-align:middle}
 .pill.ok{background:#e7f6ec;color:var(--ok)}.pill.bad{background:var(--warn-bg);color:var(--warn)}
 .pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
-.st-idea{color:var(--s-idea)}.st-experiment{color:var(--s-experiment)}.st-beta{color:var(--s-beta)}.st-live{color:var(--s-live)}.st-aborted,.st-double{color:var(--s-aborted)}
+.st-experiment{color:var(--s-experiment)}.st-beta{color:var(--s-beta)}.st-live{color:var(--s-live)}.st-aborted,.st-double{color:var(--s-aborted)}
 .pill.status{background:color-mix(in srgb,currentColor 12%,#fff)}
 .chip{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;font-size:11.5px;font-weight:500;background:var(--ai-bg);color:var(--ai)}
 .chip.lab{background:var(--accent-bg);color:var(--accent-ink)}
@@ -79,8 +78,8 @@ details.pop>summary::-webkit-details-marker{display:none}
 .filters .search::after{content:"";position:absolute;left:24px;top:23px;width:6px;height:2px;background:var(--muted);transform:rotate(45deg)}
 .toggle{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-weight:500;cursor:pointer;user-select:none}
 .toggle input{accent-color:var(--accent);margin:0}
-.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
-@media(max-width:1000px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.cols{grid-template-columns:1fr}}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+@media(max-width:760px){.cols{grid-template-columns:1fr}}
 .col{background:#e8edeb;border-radius:14px;padding:14px 12px 4px;border-top:4px solid var(--c);min-height:180px}
 .col .stage{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--c)}
 .col h2{margin:6px 0 2px;font-size:18px;display:flex;align-items:center;gap:8px}.col h2 .n{margin-left:auto;font-size:12px;font-weight:600;color:var(--muted);background:#fff;border-radius:999px;padding:1px 8px}
@@ -90,7 +89,7 @@ details.pop>summary::-webkit-details-marker{display:none}
 .tile .t{font-weight:600;font-size:14.5px;line-height:1.3}.tile .o{color:var(--muted);font-size:13px;margin:3px 0 8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tile .meta{font-size:12px;color:var(--muted);margin-top:6px}
 .tile .foot{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--muted)}.tile .foot .grow{text-align:right}
-.tile .nobody{font-size:12px;color:var(--s-idea);font-weight:500}
+.tile .nobody{font-size:12px;color:var(--muted);font-weight:500}
 .empty{border:1.5px dashed #c9d2ce;border-radius:10px;padding:16px;font-size:13px;color:var(--muted);text-align:center;margin-bottom:10px}
 .parked{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.parked .tile{opacity:.85}
 .waiting{border-left:4px solid var(--accent)}
@@ -136,7 +135,7 @@ form.sheet{max-width:780px}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-4px 0 14px}.tabs b{padding:6px 2px;margin-right:14px;border-bottom:2px solid var(--accent);font-weight:600}
 `;
 
-export function page({ title, active, email, flash, body, wide = false, script = "" }) {
+export function page({ title, active, email, flash, body, script = "" }) {
   const nav = [
     ["/", "Board"],
     ["/start", "Start here"],
@@ -148,10 +147,10 @@ export function page({ title, active, email, flash, body, wide = false, script =
     .join("");
   const f = flash?.msg ? `<div class="flash">${esc(flash.msg)}</div>` : flash?.err ? `<div class="flash err">${esc(flash.err)}</div>` : "";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · Travelbase Lab</title><style>${CSS}</style></head><body${wide ? ' class="wide"' : ""}>
+<title>${esc(title)} · Travelbase Lab</title><style>${CSS}</style></head><body>
 <header><div class="bar"><a class="brand" href="/"><span class="mark">TB</span>Travelbase <span>Lab</span></a><nav>${nav}</nav>
 <div class="who">${avatar(email)}<span>${esc(email)}</span><a href="/__auth/logout">Sign out</a></div></div></header>
-<main${wide ? ' class="wide"' : ""}>${f}${body}</main>${script ? `<script>${script}</script>` : ""}</body></html>`;
+<main>${f}${body}</main>${script ? `<script>${script}</script>` : ""}</body></html>`;
 }
 
 export const pill = (text, kind = "") => `<span class="pill ${kind}">${esc(text)}</span>`;

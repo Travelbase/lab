@@ -1,4 +1,4 @@
-// The board: every project and idea at Travelbase, from idea to live. Server-rendered like the rest
+// The board: every AI project at Travelbase, from experiment to live. Server-rendered like the rest
 // of the portal. Lab admins are the board's admins; each project has its own owner, builders and testers.
 import express from "express";
 import { page, esc, button, avatar } from "../views.mjs";
@@ -36,8 +36,8 @@ export function boardRoutes({ back, wrap, liveProjects }) {
   const r = express.Router();
   const labApps = () => liveProjects().catch(() => []);
 
-  const show = (req, res, { title, active = "/", body, wide = false, script = "" }) =>
-    res.send(page({ title, active, email: req.email, flash: { msg: req.query.msg, err: req.query.err }, body, wide, script }));
+  const show = (req, res, { title, active = "/", body, script = "" }) =>
+    res.send(page({ title, active, email: req.email, flash: { msg: req.query.msg, err: req.query.err }, body, script }));
 
   const ctxOf = (req) => ({ me: req.email, admin: isAdmin(req.person), now: Date.now(), to: "/" });
 
@@ -67,7 +67,7 @@ export function boardRoutes({ back, wrap, liveProjects }) {
   const save = (p) => db.set("items", p.id, p);
 
   // ── The board ──────────────────────────────────────────────────────────────
-  const STAGE = { idea: "Stage 0", experiment: "Stage 1", beta: "Stage 2", live: "Stage 3", aborted: "Parked", double: "Parked" };
+  const STAGE = { experiment: "Stage 1", beta: "Stage 2", live: "Stage 3", aborted: "Parked", double: "Parked" };
   const initials = (t) => { const w = String(t || "?").split(/\s+/).filter(Boolean); return ((w[0]?.[0] || "?") + (w.length > 1 ? w[1][0] : "")).toUpperCase(); };
   const ago = (ms, now) => { const d = Math.max(0, Math.floor((now - (ms || now)) / R.DAY)); return d === 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
 
@@ -95,7 +95,7 @@ export function boardRoutes({ back, wrap, liveProjects }) {
     return `<a class="tile" href="/p/${esc(p.id)}" style="--c:var(--s-${p.status})"><div class="t">${esc(p.title)}</div><div class="o">${esc(p.oneLiner)}</div>
 ${tools.length || p.labApp ? `<div class="chips">${p.labApp ? `<span class="chip lab">Runs in the lab</span>` : ""}${tools.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : ""}
 ${place ? `<div class="meta">${esc(place)}</div>` : ""}
-<div class="foot">${team.length ? `<span class="avs">${team.map((e) => avatar(e)).join("")}</span>` : `<span class="nobody">Looking for a builder</span>`}
+<div class="foot">${team.length ? `<span class="avs">${team.map((e) => avatar(e)).join("")}</span>` : `<span class="nobody">No owner yet</span>`}
 <span class="grow">${open ? `${open} open feedback · ` : ""}${ago(p.lastActivityAt, now)}</span></div></a>`;
   };
 
@@ -113,7 +113,7 @@ ${place ? `<div class="meta">${esc(place)}</div>` : ""}
     const cols = R.COLUMNS.map((s) => {
       const list = shown.filter((p) => p.status === s);
       return `<section class="col" style="--c:var(--s-${s})"><div class="stage">${STAGE[s]}</div><h2>${R.STATUS_NAMES[s]}<span class="n">${list.length}</span></h2><div class="hint">${esc(R.STATUS_HINTS[s])}</div>
-${list.map((p) => tile(D, p, ctx.now)).join("") || `<div class="empty">${s === "idea" ? `No ideas yet. <a href="/p/new">Add one</a>` : "Nothing here yet."}</div>`}</section>`;
+${list.map((p) => tile(D, p, ctx.now)).join("") || `<div class="empty">Nothing here yet.</div>`}</section>`;
     }).join("");
     const parkedList = shown.filter((p) => p.status === "aborted" || p.status === "double");
     const parked = f.all
@@ -138,8 +138,8 @@ ${opt("division", f.division, "Division")}${opt("unit", f.unit, "Business unit")
 <label class="toggle"><input type="checkbox" name="mine" value="1"${f.mine ? " checked" : ""} onchange="this.form.submit()"> Only mine</label>
 <label class="toggle"><input type="checkbox" name="all" value="1"${f.all ? " checked" : ""} onchange="this.form.submit()"> Aborted and doubles</label></form>`;
 
-    show(req, res, { title: "Board", wide: true, body: `<div class="pagehead"><div class="grow"><h1>Board</h1><p>Every project and idea at Travelbase, from idea to live.</p></div>
-<a href="/activity"><button class="ghost">Activity</button></a><a href="/p/new"><button class="primary">+ New project or idea</button></a></div>
+    show(req, res, { title: "Board", body: `<div class="pagehead"><div class="grow"><h1>Board</h1><p>Every AI project at Travelbase, from experiment to live.</p></div>
+<a href="/activity"><button class="ghost">Activity</button></a><a href="/p/new"><button class="primary">+ New project</button></a></div>
 ${waiting}${filters}<div class="cols">${cols}</div>${parked}
 <p class="muted small" style="margin-top:24px">Want your project to run in the lab itself? <a href="/start">Start here</a>.</p>` });
   }));
@@ -171,19 +171,13 @@ ${waiting}${filters}<div class="cols">${cols}</div>${parked}
     const boxes = (kind, name, cur) => listOf(D, kind).filter((l) => live(l, cur)).map((l) => `<label><input type="checkbox" name="${name}" value="${esc(l.id)}"${cur.includes(l.id) ? " checked" : ""}> ${esc(l.name)}</label>`).join("");
     const appOpts = apps.map((a) => `<option value="${esc(a.id)}"${a.id === v.labApp ? " selected" : ""}>${esc(a.name)}</option>`).join("");
     const isNew = !p;
-    const statusField = isNew
-      ? `<div class="field"><label>Where is it now?</label><div class="choice">
-<label><input type="radio" name="status" value="idea" checked> <b>An idea</b><span class="small muted">Nobody builds it yet. Someone can pick it up.</span></label>
-<label><input type="radio" name="status" value="experiment"> <b>I'm building it</b><span class="small muted">It starts in Experiment with you as owner.</span></label></div></div>`
-      : "";
     const ownerField = !isNew && R.canOwn(p, ctx.me, ctx.admin)
       ? `<div class="field"><label>Owner</label><input type="email" name="owner" value="${esc(p.owner || "")}" placeholder="name@travelbase.eu"><div class="muted">Type a colleague's address to hand it over.</div></div>`
       : "";
-    show(req, res, { title: isNew ? "New project or idea" : `Edit ${p.title}`, script: BOARD_JS, body: `<div class="crumbs"><a href="${isNew ? "/" : `/p/${esc(p.id)}`}">← ${isNew ? "Board" : esc(p.title)}</a></div><h1>${isNew ? "New project or idea" : "Edit project"}</h1>
+    show(req, res, { title: isNew ? "New project" : `Edit ${p.title}`, script: BOARD_JS, body: `<div class="crumbs"><a href="${isNew ? "/" : `/p/${esc(p.id)}`}">← ${isNew ? "Board" : esc(p.title)}</a></div><h1>${isNew ? "New project" : "Edit project"}</h1>${isNew ? `<p class="lead">It starts in Experiment, with you as owner.</p>` : ""}
 <form method="post" action="${isNew ? "/p" : `/p/${esc(p.id)}`}" class="card sheet">
 <div class="field"><label>Title</label><input type="text" name="title" maxlength="120" required value="${esc(v.title)}" data-similar="${esc(p?.id || "")}"><div class="small muted" id="similar"></div></div>
 <div class="field"><label>One-liner</label><input type="text" name="oneLiner" maxlength="200" required value="${esc(v.oneLiner)}" placeholder="What does it do and who is it for?"></div>
-${statusField}
 <div class="field"><label>Explanation (optional)</label><textarea name="explanation" placeholder="How it works, the prompt or steps, results so far.">${esc(v.explanation)}</textarea></div>
 <div class="row" style="align-items:flex-start;gap:14px"><div class="field grow"><label>Division</label><select name="division"><option value="">Choose…</option>${divs.map((d) => `<option value="${esc(d.id)}"${d.id === v.division ? " selected" : ""}>${esc(d.name)}</option>`).join("")}</select></div>
 <div class="field grow"><label>Area</label><select name="area"><option value="">Choose…</option>${areas}</select></div></div>
@@ -194,11 +188,11 @@ ${statusField}
 <div class="field"><label>Other links (optional)</label><textarea name="otherLinks" placeholder="One link per line">${esc((v.otherLinks || []).join("\n"))}</textarea></div>
 <div class="field"><label>Lab app (optional)</label><select name="labApp"><option value="">None</option>${appOpts}</select></div>
 ${ownerField}
-<div class="row" style="border-top:1px solid var(--line);padding-top:16px;margin-top:4px"><button class="primary">${isNew ? "Add to the board" : "Save changes"}</button><a href="${isNew ? "/" : `/p/${esc(p.id)}`}"><button type="button" class="ghost">Cancel</button></a><span class="small muted grow" style="text-align:right">Division, area and an AI tool are needed once someone builds it.</span></div></form>` });
+<div class="row" style="border-top:1px solid var(--line);padding-top:16px;margin-top:4px"><button class="primary">${isNew ? "Add to the board" : "Save changes"}</button><a href="${isNew ? "/" : `/p/${esc(p.id)}`}"><button type="button" class="ghost">Cancel</button></a></div></form>` });
   }
 
-  /** Check a submitted form. Ideas need only a title and a one-liner. */
-  async function readForm(D, body, existing, status, ctx) {
+  /** Check a submitted form. */
+  async function readForm(D, body, existing, ctx) {
     const t = String(body.title || "").trim(), o = String(body.oneLiner || "").trim();
     if (!t) throw bad("Give it a title.");
     if (t.length > 120) throw bad("The title is too long (120 characters at most).");
@@ -222,7 +216,7 @@ ${ownerField}
       if (!ex || !ex.active) { await db.set("lists", id, { kind: "tool", name: ex?.name || newTool, order: ex?.order ?? 99, active: true }); D.lists.push({ id, kind: "tool", name: newTool, order: 99, active: true }); }
       if (!tools.includes(id)) tools.push(id);
     }
-    if (status !== "idea" && (!div || !area || !tools.length)) throw bad("Choose a division, an area and at least one AI tool.");
+    if (!div || !area || !tools.length) throw bad("Choose a division, an area and at least one AI tool.");
     const others = String(body.otherLinks || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean).map(cleanLink);
     const labApp = String(body.labApp || "").trim();
     if (labApp && !/^[a-z][a-z0-9-]{1,29}$/.test(labApp)) throw bad("Unknown lab app.");
@@ -234,13 +228,12 @@ ${ownerField}
   r.post("/p", act(async (req, ctx) => {
     ctx.to = "/p/new";
     const D = await db.loadAll();
-    const status = req.body.status === "experiment" ? "experiment" : "idea";
-    const v = await readForm(D, req.body, null, status, ctx);
-    const p = { id: R.newId(), ...v, status, owner: status === "idea" ? null : ctx.me, builders: [], testers: [], checklist: {}, usage: null,
+    const v = await readForm(D, req.body, null, ctx);
+    const p = { id: R.newId(), ...v, status: "experiment", owner: ctx.me, builders: [], testers: [], checklist: {}, usage: null,
       createdAt: ctx.now, createdBy: ctx.me, editedAt: ctx.now, statusSince: ctx.now, lastActivityAt: ctx.now };
-    await log(p, "created", ctx, { status });
+    await log(p, "created", ctx, { status: p.status });
     await save(p);
-    return { to: `/p/${p.id}`, msg: status === "idea" ? "Your idea is on the board." : "Added to the board." };
+    return { to: `/p/${p.id}`, msg: "Added to the board." };
   }));
 
   r.get("/p/:id/edit", wrap(async (req, res) => {
@@ -255,7 +248,7 @@ ${ownerField}
     const p = findItem(D, req.params.id);
     ctx.to = `/p/${p.id}/edit`;
     if (!R.canManage(p, ctx.me, ctx.admin)) throw bad("Only the owner, builders and admins can edit this project.");
-    const v = await readForm(D, req.body, p, p.status, ctx);
+    const v = await readForm(D, req.body, p, ctx);
     const fields = [];
     if (v.title !== p.title) fields.push("title");
     if (v.oneLiner !== p.oneLiner) fields.push("one-liner");
@@ -310,7 +303,6 @@ ${ownerField}
     const target = p.mainLink || (p.labApp ? `/a/${p.labApp}/` : "");
     const acts = [];
     if (target) acts.push(`<form class="inline" method="post" action="/p/${id}/open" target="_blank"><button class="primary">Open ↗</button></form>`);
-    if (p.status === "idea") acts.push(button(`/p/${id}/build`, "I'll build this", { kind: target ? "" : "primary", confirm: "You become the owner and it moves to Experiment." }));
     if (manage && ["experiment", "beta", "live"].includes(p.status)) {
       const others = ["experiment", "beta", "live"].filter((s) => s !== p.status);
       acts.push(`<form class="inline row" method="post" action="/p/${id}/status" style="gap:6px"><select name="to">${others.map((s) => `<option value="${s}">Move to ${R.STATUS_NAMES[s]}</option>`).join("")}</select><button>Move</button></form>`);
@@ -335,7 +327,7 @@ ${ownerField}
 <label><input type="checkbox"${l.checked ? " checked" : ""}${l.auto || !manage ? " disabled" : ' onchange="this.form.submit()"'}><span class="${l.checked ? "on" : ""}">${esc(l.text)}${l.auto ? ' <span class="muted small">· ticks itself</span>' : ""}</span></label></form></li>`).join("")}</ul></div>`
       : "";
     const betaText = { in: `${k.beta.days} d`, was: `${k.beta.days} d`, skipped: "Skipped", none: "–" }[k.beta.state];
-    const numbers = p.status === "idea" || p.status === "double" ? "" : `<div class="kpis"><div class="card"><b>${k.feedback.pct === null ? "–" : k.feedback.pct + "%"}</b><span>feedback resolved</span></div>
+    const numbers = p.status === "double" ? "" : `<div class="kpis"><div class="card"><b>${k.feedback.pct === null ? "–" : k.feedback.pct + "%"}</b><span>feedback resolved</span></div>
 <div class="card"><b>${k.sessions ?? "–"}</b><span>sessions${p.usage?.period ? `, ${esc(p.usage.period)}` : ""}</span></div>
 <div class="card"><b>${k.openedBy}</b><span>opened it in 30 days</span></div>
 <div class="card"><b>${esc(betaText)}</b><span>${k.beta.state === "in" ? "in Beta so far" : "in Beta"}</span></div></div>`;
@@ -379,7 +371,7 @@ ${n.author === me || ctx.admin ? `<div class="acts sm">${button(`/notes/${n.id}/
       ? `<button type="button" class="sm" data-copy="${esc(`${req.protocol}://${req.get("host")}/p/${p.id}/join/${links[rl]}`)}">Copy ${rl} link</button>`
       : `<span class="sm">${button(`/p/${id}/invite-link`, `${rl[0].toUpperCase() + rl.slice(1)} link`, { hidden: { role: rl } })}</span>`;
     const team = `<div class="card"><span class="card-title">Team</span>
-${p.owner ? personRow(p.owner, "Owner", false) : `<div class="person"><span class="av lg" style="background:var(--s-idea)">?</span><div class="grow"><div>Looking for a builder</div><div class="role">Added by ${esc(nameOf(p.createdBy))}</div></div></div>`}
+${p.owner ? personRow(p.owner, "Owner", false) : `<div class="person"><span class="av lg" style="background:var(--muted)">?</span><div class="grow"><div>No owner yet</div><div class="role">An admin can name one under Edit</div></div></div>`}
 ${(p.builders || []).map((e) => personRow(e, "Builder", own)).join("")}${(p.testers || []).map((e) => personRow(e, "Tester", own)).join("")}
 ${invites.map((i) => `<div class="person">${avatar(i.person, "lg")}<div class="grow"><div class="muted">${esc(nameOf(i.person))}</div><div class="role">Invited as ${esc(i.role)}</div></div><span class="sm">${i.person === me ? `${button(`/invitations/${i.id}/accept`, "Join", { kind: "primary" })} ${button(`/invitations/${i.id}/decline`, "Decline")}` : manage ? button(`/invitations/${i.id}/cancel`, "Cancel", { kind: "ghost" }) : ""}</span></div>`).join("")}
 ${requests.map((q) => `<div class="person">${avatar(q.person, "lg")}<div class="grow"><div class="muted">${esc(nameOf(q.person))}</div><div class="role">Asks to become a builder</div></div><span class="sm">${own ? `${button(`/requests/${q.id}/accept`, "Accept", { kind: "primary" })} ${button(`/requests/${q.id}/decline`, "Decline")}` : q.person === me ? button(`/requests/${q.id}/cancel`, "Cancel", { kind: "ghost" }) : ""}</span></div>`).join("")}
@@ -397,13 +389,13 @@ ${p.labApp ? `<dt>In the lab</dt><dd><a href="/a/${esc(p.labApp)}/">lab.travelba
 ${p.mainLink ? `<dt>Link</dt><dd><a href="${esc(p.mainLink)}" target="_blank" rel="noopener">${esc(p.mainLink.replace(/^https?:\/\//, ""))}</a></dd>` : ""}
 ${(p.otherLinks || []).map((u) => `<dt></dt><dd><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\//, ""))}</a></dd>`).join("")}
 <dt>Added</dt><dd>${fmt(p.createdAt)} by ${esc(nameOf(p.createdBy))}</dd></dl>
-${manage && p.status !== "idea" ? `<details style="margin-top:10px"><summary>Update sessions</summary><form method="post" action="/p/${id}/usage" class="row" style="margin-top:8px;gap:6px"><input type="number" name="sessions" min="0" required placeholder="Sessions" style="width:110px"><input type="text" name="period" maxlength="60" placeholder="last 30 days" style="min-width:0;flex:1"><button>Save</button></form></details>` : ""}</div>`;
+${manage ? `<details style="margin-top:10px"><summary>Update sessions</summary><form method="post" action="/p/${id}/usage" class="row" style="margin-top:8px;gap:6px"><input type="number" name="sessions" min="0" required placeholder="Sessions" style="width:110px"><input type="text" name="period" maxlength="60" placeholder="last 30 days" style="min-width:0;flex:1"><button>Save</button></form></details>` : ""}</div>`;
     const rel = R.related(D.items, D.lists, p);
     const relCard = rel.length ? `<div class="card"><span class="card-title">Related</span>${rel.map((x) => `<a class="tile" style="--c:var(--s-${x.status});margin-bottom:8px" href="/p/${esc(x.id)}"><div class="t">${esc(x.title)}</div><div class="meta">${esc(x.why)}</div></a>`).join("")}</div>` : "";
     const evs = events.filter((e) => e.itemId === p.id).sort((a, b) => b.at - a.at).slice(0, 30);
     const logCard = `<div class="card"><span class="card-title">Activity</span><div class="log">${evs.map((e) => `<div><span>${fmt(e.at).replace(/ \d{4}$/, "")}</span>${esc(R.describe(e, nameOf))}</div>`).join("") || `<div class="muted">Nothing yet.</div>`}</div></div>`;
 
-    show(req, res, { title: p.title, wide: true, script: BOARD_JS, body: `<div class="crumbs"><a href="/">← Board</a></div>
+    show(req, res, { title: p.title, script: BOARD_JS, body: `<div class="crumbs"><a href="/">← Board</a></div>
 <div class="hero" style="--c:var(--s-${p.status})"><div class="icon">${esc(initials(p.title))}</div><div class="grow"><h1>${esc(p.title)} ${statusPill(p.status)}</h1><p class="lead">${esc(p.oneLiner)}</p></div></div>
 ${banner}<div class="actions">${acts.join("")}</div>
 <div class="split"><div>${numbers}${p.explanation ? `<div class="card"><span class="card-title">How it works</span><div class="text">${linkify(p.explanation)}</div></div>` : ""}${checklist}${feedback}${notesCard}</div>
@@ -418,21 +410,10 @@ ${banner}<div class="actions">${acts.join("")}</div>
     return { D, p };
   };
 
-  r.post("/p/:id/build", act(async (req, ctx) => {
-    const { p } = await loadFor(req, ctx);
-    if (p.status !== "idea") throw bad("Someone is already building it.");
-    if (p.owner && p.owner !== ctx.me && !R.canManage(p, ctx.me, ctx.admin)) throw bad("It already has an owner.");
-    const ev = rule(() => R.changeStatus(p, "experiment", { by: ctx.me, now: ctx.now }));
-    await log(p, ev.type, ctx, ev.details);
-    await save(p);
-    return { to: `/p/${p.id}/edit`, msg: "You own it now. Fill in the division, area and AI tool." };
-  }));
-
   r.post("/p/:id/status", act(async (req, ctx) => {
     const { D, p } = await loadFor(req, ctx);
     if (!R.canManage(p, ctx.me, ctx.admin)) throw bad("Only the owner, builders and admins can change the status.");
     const to = String(req.body.to || "");
-    if (p.status === "idea" && ["experiment", "beta", "live"].includes(to)) throw bad("Use \"I'll build this\".");
     if (["experiment", "beta", "live"].includes(to) && (!p.division || !p.area || !(p.tools || []).length)) throw bad("Fill in the division, area and AI tool first.");
     const ev = rule(() => R.changeStatus(p, to, { reason: req.body.reason, doubleOf: req.body.doubleOf, items: D.items, by: ctx.me, now: ctx.now }));
     await log(p, ev.type, ctx, ev.details);

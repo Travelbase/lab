@@ -1,7 +1,7 @@
 // The board's data, in the portal's own Firestore database. Small on purpose: dozens of
 // projects, so every page reads what it needs in one go.
 //
-//   board_items/<id>        a project on the board, from idea to live
+//   board_items/<id>        a project on the board, from experiment to live
 //   board_feedback/<id>     { itemId, author, kind, text, images[], status, archived, createdAt }
 //   board_notes/<id>        { itemId, author, text, images[], createdAt }
 //   board_events/<id>       { itemId, type, by, at, details }  the log

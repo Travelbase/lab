@@ -3,25 +3,17 @@ import assert from "node:assert/strict";
 import { canManage, changeStatus, checklistFor, cleanImages, kpis, statusAfterDouble } from "../src/board/rules.mjs";
 
 const A = "ann@travelbase.eu", B = "bob@travelbase.eu";
-const item = (over = {}) => ({ id: "p1", title: "Quote helper", status: "idea", owner: null, createdBy: A, builders: [], testers: [], ...over });
+const item = (over = {}) => ({ id: "p1", title: "Quote helper", status: "experiment", owner: A, createdBy: A, builders: [], testers: [], ...over });
 
-test("an idea moves only to Experiment, and whoever builds it becomes the owner", () => {
-  assert.throws(() => changeStatus(item(), "beta", { by: B }), /Experiment first/);
-  const p = item({ testers: [B] });
-  assert.equal(changeStatus(p, "experiment", { by: B }).type, "building");
-  assert.equal(p.owner, B);
-  assert.deepEqual(p.testers, []);
-});
-
-test("an idea nobody builds belongs to whoever added it", () => {
+test("only the owner, builders and admins manage a project", () => {
   assert.equal(canManage(item(), A, false), true);
   assert.equal(canManage(item(), B, false), false);
-  assert.equal(canManage(item({ owner: B }), A, false), false);
+  assert.equal(canManage(item({ builders: [B] }), B, false), true);
   assert.equal(canManage(item(), B, true), true);
 });
 
 test("aborting needs a reason and a restart skips Live", () => {
-  const p = item({ status: "beta", owner: A });
+  const p = item({ status: "beta" });
   assert.throws(() => changeStatus(p, "aborted", { reason: " " }), /why/);
   changeStatus(p, "aborted", { reason: "Nobody used it" });
   assert.equal(p.abortReason, "Nobody used it");
@@ -34,7 +26,7 @@ test("aborting needs a reason and a restart skips Live", () => {
 test("a double points at an original and goes back where it was", () => {
   const original = item({ id: "p0", status: "live" });
   const twin = item({ id: "p9", status: "double", doubleOf: "p0" });
-  const p = item({ status: "experiment", owner: A });
+  const p = item();
   assert.throws(() => changeStatus(p, "double", { doubleOf: "p1", items: [p] }), /Choose the project/);
   assert.throws(() => changeStatus(p, "double", { doubleOf: "p9", items: [twin] }), /original/);
   changeStatus(p, "double", { doubleOf: "p0", items: [original, p] });
@@ -42,11 +34,11 @@ test("a double points at an original and goes back where it was", () => {
   assert.equal(statusAfterDouble(p), "experiment");
   changeStatus(p, statusAfterDouble(p));
   assert.equal(p.doubleOf, null);
-  const idea = item();
-  changeStatus(idea, "double", { doubleOf: "p0", items: [original] });
-  assert.throws(() => changeStatus(idea, "live"), /back to Idea/);
-  changeStatus(idea, "idea");
-  assert.equal(idea.status, "idea");
+  const beta = item({ status: "beta" });
+  changeStatus(beta, "double", { doubleOf: "p0", items: [original] });
+  assert.throws(() => changeStatus(beta, "live"), /back to Beta/);
+  changeStatus(beta, "beta");
+  assert.equal(beta.status, "beta");
   const stopped = item({ status: "aborted", abortReason: "Too slow" });
   changeStatus(stopped, "double", { doubleOf: "p0", items: [original] });
   changeStatus(stopped, statusAfterDouble(stopped));
