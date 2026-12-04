@@ -224,13 +224,12 @@ async function dropOn(id, to) {
 
 function boardEl() {
   const all = S.data.projects, shown = all.filter(visible);
-  if (!all.length) return h("div", { class: "empty" }, "No projects yet. Building something with AI? Add it, even if it's rough.", h("div", { style: "margin-top:12px" }, newButton()));
   const phaseList = PHASES.filter((p) => S.showStopped || p.key !== "stopped" || S.filters.phase.includes("stopped"));
   const stoppedCount = shown.filter((p) => p.phase === "stopped").length;
   const showStopped = S.showStopped || S.filters.phase.includes("stopped");
   const cols = PHASES.filter((p) => p.key !== "stopped" || showStopped).map((ph) => {
     const items = shown.filter((p) => p.phase === ph.key).sort((a, b) => b.lastActivityAt - a.lastActivityAt);
-    const isEmptyAll = !shown.length;
+    const isEmptyAll = all.length > 0 && !shown.length;
     const sec = h("section", { class: "col " + ph.key + (S.mobilePhase === ph.key ? " active" : ""), "aria-label": ph.name },
       h("div", { class: "stage", text: `Stage ${PHASES.indexOf(ph) + 1}` }),
       h("div", { class: "colhead" }, h("h2", {}, ph.name, ph.key === "live" ? h("span", { class: "livedot", title: "Live", role: "img", "aria-label": "Live" }) : null), h("span", { class: "count", text: String(items.length) })),
