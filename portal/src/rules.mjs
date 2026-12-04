@@ -4,7 +4,12 @@
 // feedback, but a pull request can rewrite its own workflow, so that is a
 // courtesy, not the wall. The portal runs them again on approval, from main's
 // code and GitHub's own record of the pull request; that is the wall.
-export const PROJECT_ID_RE = /^[a-z][a-z0-9-]{2,29}$/;
+// 3-26 characters, ending in a letter or digit, no double dash. Each project
+// runs as the service account prj-<id> with the Firestore database prj-<id>,
+// and Google caps a service account name at 30 characters. Its secrets are
+// named prj-<id>--<name>, so a double dash would let one project's name
+// start another's secret prefix.
+export const PROJECT_ID_RE = /^[a-z][a-z0-9-]{1,24}[a-z0-9]$/;
 export const GCP_PROJECT = "travelbase-lab";
 export const REGION = "europe-west1";
 
@@ -17,7 +22,9 @@ export function projectOf(path) {
 export function manifestErrors(m, id) {
   const e = [];
   const where = `projects/${id}/travelbase.app.yaml`;
-  if (!PROJECT_ID_RE.test(id)) e.push(`"${id}" is not a valid project name: 3-30 characters, lowercase letters, digits and dashes, starting with a letter.`);
+  if (!PROJECT_ID_RE.test(id) || id.includes("--")) {
+    e.push(`"${id}" is not a valid project name: 3-26 lowercase letters, digits and single dashes, starting with a letter and ending with a letter or digit.`);
+  }
   if (id.startsWith("lab-")) e.push(`Project names starting with "lab-" are reserved for the lab itself.`);
   if (!m || typeof m !== "object") return [...e, `${where} is missing or is not YAML.`];
   if (m.id !== id) e.push(`${where}: id must be "${id}", the folder name.`);

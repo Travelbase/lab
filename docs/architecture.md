@@ -43,8 +43,28 @@ The gateway signs in with Amigo's Logto application, which lists
 ## Isolation
 
 - One Cloud Run service per project, each in Cloud Run's gVisor sandbox.
-- All projects run as `lab-project@`, a service account with no roles: it can read nothing in
-  the project, call no other service and reach no secret.
+- Each project runs as its own service account, `prj-<id>@`. Its only role is `datastore.user`,
+  held by an IAM condition to its own Firestore database, `prj-<id>`. It cannot read another
+  project's database or the portal's `(default)` one.
+- The deploy workflow makes the account and the database on a project's first deploy, and keeps
+  them after that. Removing a project deletes only its service; a lab admin deletes the database
+  by hand once nobody needs the data (`gcloud firestore databases delete --database prj-<id>`,
+  after turning off its delete protection).
+- Keys: a lab admin makes the secret `prj-<id>--<name>` and grants `secretAccessor` on it to
+  `prj-<id>@` only. The next deploy hands it to the service as the variable `NAME` (dashes become
+  underscores). The deployer lists secret names but cannot read a value.
+
+  ```bash
+  printf %s "$VALUE" | gcloud secrets create prj-<id>--front-api-token --project travelbase-lab --data-file=-
+  gcloud secrets add-iam-policy-binding prj-<id>--front-api-token --project travelbase-lab \
+    --member serviceAccount:prj-<id>@travelbase-lab.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor
+  ```
+
+- The deployer may grant one role on the project, `datastore.user` (an IAM condition on its
+  `projectIamAdmin`), so a change to the workflow cannot hand out anything wider.
+- A project name is at most 26 characters with no double dash: `prj-<id>` must fit Google's
+  30-character limit on service account names, and one project's secret prefix must never start
+  another's.
 - Only `lab-gateway@` holds `run.invoker`. Projects keep normal outbound internet.
 
 ## The portal

@@ -25,8 +25,15 @@ retry() { local n; for n in 1 2 3 4 5; do "$@" && return 0; sleep $((n * 5)); do
 exists() { "$@" >/dev/null 2>&1; }
 sa() { echo "$1@$P.iam.gserviceaccount.com"; }
 
+# Every API the deployer calls. An admin's own gcloud may bill another project's
+# quota and never notice one is off; the deployer then fails (iam was, 2026-12-03).
+echo "== apis"
+g services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
+  cloudresourcemanager.googleapis.com run.googleapis.com artifactregistry.googleapis.com \
+  firestore.googleapis.com secretmanager.googleapis.com compute.googleapis.com storage.googleapis.com
+
 echo "== service accounts"
-for s in lab-gateway lab-portal lab-project lab-deployer; do
+for s in lab-gateway lab-portal lab-deployer; do
   exists g iam service-accounts describe "$(sa $s)" || g iam service-accounts create "$s" --display-name "$s"
 done
 
@@ -46,12 +53,34 @@ bind lab-gateway roles/run.invoker                       # the only one that may
 bind lab-portal roles/datastore.user
 bind lab-deployer roles/run.developer
 
+# Each project gets its own service account and Firestore database, prj-<id>,
+# made by the deploy workflow on its first deploy. For that the deployer may
+# create service accounts and databases, run services as those accounts, read
+# secret names (never values), and grant one role: datastore.user, which the
+# workflow holds to the project's own database with a condition.
+bind lab-deployer roles/iam.serviceAccountCreator
+bind lab-deployer roles/iam.serviceAccountUser
+bind lab-deployer roles/secretmanager.viewer
+exists g iam roles describe labDatabaseCreator ||
+  g iam roles create labDatabaseCreator --title "Lab database creator" \
+    --permissions datastore.databases.create,datastore.databases.get,datastore.databases.getMetadata,datastore.operations.get
+bind lab-deployer "projects/$P/roles/labDatabaseCreator"
+# From a file: --condition splits on commas, and this expression has one.
+cond=$(mktemp)
+cat > "$cond" <<'YAML'
+title: only datastore.user
+expression: api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/datastore.user'])
+YAML
+retry g projects add-iam-policy-binding "$P" --member "serviceAccount:$(sa lab-deployer)" --role roles/resourcemanager.projectIamAdmin \
+  --condition-from-file "$cond" --quiet >/dev/null
+rm -f "$cond"
+
 exists g iam roles describe labArmorEditor ||
   g iam roles create labArmorEditor --title "Lab Cloud Armor editor" \
     --permissions compute.securityPolicies.get,compute.securityPolicies.update,compute.globalOperations.get
 bind lab-portal "projects/$P/roles/labArmorEditor"
 
-for s in lab-project lab-portal lab-gateway; do
+for s in lab-portal lab-gateway; do
   g iam service-accounts add-iam-policy-binding "$(sa $s)" --member "serviceAccount:$(sa lab-deployer)" --role roles/iam.serviceAccountUser --quiet >/dev/null
 done
 g artifacts repositories add-iam-policy-binding images --location "$R" --member "serviceAccount:$(sa lab-deployer)" --role roles/artifactregistry.writer --quiet >/dev/null

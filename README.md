@@ -14,8 +14,8 @@ You need a GitHub account (a free one is fine) and the **builder** role in the l
 
 1. Open https://lab.travelbase.eu/me (Profile) and click **Link GitHub**.
 2. Fork this repository.
-3. Copy `projects/hello-lab` to `projects/<your-project>`. The name is 3-30 lowercase letters,
-   digits and dashes, and must not start with `lab-`.
+3. Copy `projects/hello-lab` to `projects/<your-project>`. The name is 3-26 lowercase letters,
+   digits and single dashes, ends with a letter or digit, and must not start with `lab-`.
 4. In `travelbase.app.yaml`, set `id`, `name` and `runtime.cloud_run_service` to your project name,
    and `owner.github` to your GitHub username.
 5. Your app listens on `$PORT` and serves everything under `/a/<your-project>/`
@@ -34,7 +34,22 @@ Every later change goes the same way: a pull request, a review, then live.
 - A manifest that takes the project out from behind the Travelbase sign-in.
 - Symlinks, and files over 5 MB.
 
-Need an API key in your project? Ask a lab admin. Keys go in Google Secret Manager, never in git.
+## A database and keys
+
+Every project gets its own Firestore database on its first deploy. Only that project can read and
+write it. Your app finds it in two environment variables, so the Firestore client needs no key:
+
+```js
+import { Firestore } from "@google-cloud/firestore";
+const db = new Firestore({ databaseId: process.env.FIRESTORE_DATABASE });
+```
+
+`GOOGLE_CLOUD_PROJECT` is set too. Keep data that matters out of the container's own disk: it is
+gone after every restart.
+
+Need an API key? Ask a lab admin. It goes in Google Secret Manager, never in git, and reaches your
+app as an environment variable on the next deploy: the secret `prj-<your-project>--front-api-token`
+becomes `FRONT_API_TOKEN`. Only your project can read it.
 
 ## Roles
 
